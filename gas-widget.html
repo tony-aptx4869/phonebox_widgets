@@ -1,0 +1,165 @@
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+  body { background: transparent; color: #e8edf7; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .gas-widget, .gas-widget * { box-sizing: border-box; }
+  .gas-widget { width: 100%; height: 100%; padding: 0 6px; display: flex; flex-direction: column; }
+  .gas-head { position: relative; flex: 0 0 auto; height: 8.5vh; font-size: min(5vh, 7.5vw); line-height: 1; }
+  .gas-head span { position: absolute; top: 3vh; width: calc(50% - 3vw); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .gas-head span:first-child { left: 3vw; text-align: left; }
+  .gas-head span:last-child { right: 3vw; text-align: right; }
+  .gas-grid { --cols: 1; --rows: 1; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); align-items: center; justify-items: center; gap: 0; font-size: 16px; }
+  .gas-row { display: flex; align-items: center; gap: 0.35em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .gas-label { font-size: 0.6667em; }
+  .gas-row:nth-child(n+2) { display: none; }
+  .gas-pred { display: inline-block; font-size: 0.6667em; font-weight: 600; }
+  .gas-pred svg { width: 0.9em; height: 0.9em; vertical-align: -0.05em; }
+  .gas-pred--up { color: #ff6b6b; animation: gas-up 1s ease-in-out infinite; }
+  .gas-pred--down { color: #39d98a; animation: gas-down 1s ease-in-out infinite; }
+  .gas-pred--flat { color: #8b95a7; animation: gas-sway 1.8s ease-in-out infinite; }
+  @keyframes gas-up { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.25em); } }
+  @keyframes gas-down { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(0.25em); } }
+  @keyframes gas-sway { 0%, 100% { transform: translateX(-0.12em); } 50% { transform: translateX(0.12em); } }
+  @media (max-height: 239px) { .gas-head { height: 26vh; font-size: min(14vh, 7.5vw); } .gas-head span { top: 2vh; } }
+  @media (min-height: 240px) and (max-height: 369px) { .gas-head { height: 16vh; font-size: min(10vh, 7.5vw); } .gas-head span { top: 2vh; } }
+  @media (min-height: 240px) { .gas-grid { --cols: 1; --rows: 2; } .gas-row:nth-child(n+2) { display: flex; } .gas-row:nth-child(n+3) { display: none; } }
+  @media (min-height: 370px) { .gas-grid { --cols: 1; --rows: 3; } .gas-row:nth-child(n+3) { display: flex; } .gas-row:nth-child(n+4) { display: none; } }
+  @media (min-height: 500px) { .gas-grid { --cols: 1; --rows: 4; } .gas-row:nth-child(n+4) { display: flex; } }
+  @media (min-width: 400px) {
+    .gas-grid { --cols: 2; --rows: 1; }
+    .gas-row:nth-child(n+2) { display: flex; }
+    .gas-row:nth-child(n+3) { display: none; }
+  }
+  @media (min-width: 400px) and (min-height: 370px) {
+    .gas-grid { --cols: 2; --rows: 2; }
+    .gas-row:nth-child(n+3) { display: flex; }
+    .gas-row:nth-child(n+4) { display: flex; }
+  }
+  @media (prefers-reduced-motion: reduce) { .gas-pred { animation: none !important; } }
+</style>
+
+<div class="gas-widget">
+  <div class="gas-head"><span data-gas-prov>—</span><span data-gas-date>—</span></div>
+  <div class="gas-grid" data-gas-grid></div>
+</div>
+
+<script>
+/* GAS_ORDER: edit this list to change grade order; unknown grades are appended in default order. */
+var GAS_ORDER = [92, 95, 98, 0];
+(function () {
+  'use strict';
+
+  /* push.gas = { data: { prov, p0, p92, p95, p98, predict_change_t, next_change_date, ... }, at, expiresAt } */
+  var FIELD = { '92': 'p92', '95': 'p95', '98': 'p98', '0': 'p0' };
+  var ICON_UP = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.646 2.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1-.708.708L8 3.707 2.354 9.354a.5.5 0 1 1-.708-.708z"/><path fill-rule="evenodd" d="M7.646 6.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1-.708.708L8 7.707l-5.646 5.647a.5.5 0 0 1-.708-.708z"/></svg>';
+  var ICON_DOWN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1.646 6.646a.5.5 0 0 1 .708 0L8 12.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708"/><path fill-rule="evenodd" d="M1.646 2.646a.5.5 0 0 1 .708 0L8 8.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708"/></svg>';
+  var DEFAULT_ORDER = [92, 95, 98, 0];
+  var root = document.querySelector('[data-gas-grid]');
+  var provEl = document.querySelector('[data-gas-prov]');
+  var dateEl = document.querySelector('[data-gas-date]');
+  if (!root || !provEl || !dateEl) { return; }
+
+  function asText(v) { return typeof v === 'string' ? v : (typeof v === 'number' ? String(v) : ''); }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+  function parseGas(pushMap) {
+    var view = { prov: '', nextChangeDate: '', rows: [], prediction: { kind: 'flat', delta: null } };
+    var item = pushMap && typeof pushMap === 'object' ? pushMap.gas : null;
+    var raw = item && typeof item === 'object' && item.data && typeof item.data === 'object' ? item.data : null;
+    var order = [], i, g, key, value, n, price, p;
+    for (i = 0; i < GAS_ORDER.length; i++) {
+      g = Number(GAS_ORDER[i]);
+      key = String(g);
+      if (has(FIELD, key) && order.indexOf(g) < 0) { order.push(g); }
+    }
+    for (i = 0; i < DEFAULT_ORDER.length && order.length < 4; i++) {
+      if (order.indexOf(DEFAULT_ORDER[i]) < 0) { order.push(DEFAULT_ORDER[i]); }
+    }
+    for (i = 0; i < order.length; i++) {
+      g = order[i];
+      value = raw ? raw[FIELD[String(g)]] : null;
+      n = Number(value);
+      price = (value === null || value === undefined || value === '' || !isFinite(n)) ? '—' : n.toFixed(2);
+      view.rows.push({ grade: g, label: String(g) + '#', price: price });
+    }
+    view.prov = raw ? asText(raw.prov) : '';
+    view.nextChangeDate = raw ? asText(raw.next_change_date) : '';
+    p = raw ? raw.predict_change_t : null;
+    n = Number(p);
+    if (p !== null && p !== undefined && p !== '' && isFinite(n) && n !== 0) {
+      view.prediction = { kind: n > 0 ? 'up' : 'down', delta: n };
+    }
+    return view;
+  }
+
+  function writeGas(view) {
+    var pred = view.prediction;
+    provEl.textContent = '⛽️' + view.prov || '—';
+    var md = /^\d{4}-(\d{2}-\d{2})/.exec(view.nextChangeDate);
+    dateEl.textContent = md ? 'NEXT ' + md[1] : (view.nextChangeDate ? 'NEXT ' + view.nextChangeDate : 'NEXT —');
+    root.textContent = '';
+    for (var i = 0; i < view.rows.length; i++) {
+      var row = view.rows[i];
+      var el = document.createElement('div');
+      var label = document.createElement('span');
+      var price = document.createElement('span');
+      var mark = document.createElement('span');
+      el.className = 'gas-row';
+      label.className = 'gas-label';
+      label.textContent = row.label;
+      price.textContent = row.price;
+      mark.className = 'gas-pred gas-pred--' + pred.kind;
+      if (pred.kind === 'flat') {
+        mark.textContent = '-';
+      } else {
+        mark.innerHTML = (pred.kind === 'up' ? ICON_UP : ICON_DOWN) + Math.abs(pred.delta).toFixed(2);
+      }
+      el.appendChild(label);
+      el.appendChild(price);
+      el.appendChild(mark);
+      root.appendChild(el);
+    }
+    queueFit();
+  }
+
+  var fitPending = false;
+  function fitRows() {
+    var style = getComputedStyle(root);
+    var cols = parseInt(style.getPropertyValue('--cols'), 10) || 1;
+    var cellW = root.clientWidth / cols;
+    var row = null, i;
+    if (!cellW) { return; }
+    for (i = 0; i < root.children.length; i++) {
+      if (getComputedStyle(root.children[i]).display !== 'none') { row = root.children[i]; break; }
+    }
+    if (!row) { return; }
+    var target = cellW * 0.9;
+    var current = parseFloat(style.fontSize) || 16;
+    for (var pass = 0; pass < 2; pass++) {
+      var measured = row.getBoundingClientRect().width;
+      if (!measured) { return; }
+      current = Math.max(8, Math.min(current * target / measured, 200));
+      root.style.fontSize = current.toFixed(2) + 'px';
+    }
+  }
+
+  function queueFit() {
+    if (fitPending) { return; }
+    fitPending = true;
+    (window.requestAnimationFrame || function (cb) { setTimeout(cb, 0); })(function () {
+      fitPending = false;
+      fitRows();
+    });
+  }
+
+  function render(pushMap) { writeGas(parseGas(pushMap)); }
+
+  window.addEventListener('resize', queueFit);
+
+  var phonebox = window.phonebox;
+  if (phonebox && typeof phonebox.on === 'function') {
+    phonebox.on('push', function (pushMap) { render(pushMap); });
+  }
+  render(phonebox && phonebox.data && phonebox.data.push);
+}());
+</script>
