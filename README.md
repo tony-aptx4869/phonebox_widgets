@@ -17,6 +17,34 @@ Custom HTML widgets for PhoneBox. Each widget is a single self-contained HTML fr
 
 Both widgets re-render on `phonebox.on('push', ...)` and also render once from `phonebox.data.push` at startup.
 
+## AI agent prompt
+
+Give this prompt to an AI agent to deploy arbitrary HTML into a PhoneBox Custom HTML widget.
+
+```text
+You are deploying HTML into PhoneBox. PhoneBox runs on macOS, Windows, and Linux.
+
+Goal: put the HTML I provide into one specific page's Custom HTML widget. Change nothing else.
+
+Rules:
+1. Do not modify PhoneBox config until I explicitly say "deploy", "sync", or "write it". Until then, only inspect and show a preview diff.
+2. Detect the OS first. Prefer the running app's local API over hardcoded paths. Config hints:
+   - macOS: ~/Library/Application Support/PhoneBox/config.json
+   - Windows: %APPDATA%\PhoneBox\config.json
+   - Linux: $XDG_CONFIG_HOME/PhoneBox/config.json or ~/.config/PhoneBox/config.json
+3. If the target page or widget is ambiguous (for example, several Custom HTML widgets on one page), ask me to choose. Never guess.
+4. Back up the config before editing. Keep the backup outside the workspace; restrict permissions on Unix-like systems.
+5. Get a writable full config from disk or a full-config endpoint. If GET /api/config is redacted, use it only for version/status, not as the PUT body.
+6. Deep-copy the config. Change only pages[id=<page>].widgets[type=html][<target index>].options.html, or the equivalent field for the target widget.
+7. Run a recursive diff and confirm no field other than the target HTML changed. An idempotent no-op is fine.
+8. PUT the full config to /api/settings with header X-Config-Version from GET /api/config.
+9. Re-read the config via the API and on disk. Confirm the deployed HTML matches the source exactly.
+10. Navigate to the target page (for example /api/goto/<page>?countdown=0) and verify visually when possible. If using ADB, connect to the device first and capture a screenshot after the page settles.
+11. Do not commit or push to Git unless I explicitly ask. Do not overwrite existing user text or data contracts in the HTML unless I request it.
+
+Report: OS, target page/widget, backup path, version before/after, diff summary, verification results, and any remaining risk.
+```
+
 ## WorkBuddy status widget
 
 Data path: `phonebox.data.push.wbstats.data`
