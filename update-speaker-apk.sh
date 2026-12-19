@@ -5,8 +5,9 @@ PACKAGE="net.oxog.phonebox.deskpanel"
 ACTIVITY="${PACKAGE}/.MainActivity"
 REPO="ersinkoc/phonebox"
 DEFAULT_GH_PROXY="https://gh-proxy.org"
+DEFAULT_SERIAL="10.0.0.199:13579"
 
-SERIAL=""
+SERIAL="$DEFAULT_SERIAL"
 APK_PATH=""
 GH_PROXY="$DEFAULT_GH_PROXY"
 TMP_DIR=""
@@ -18,16 +19,18 @@ Usage: update-speaker-apk.sh [options]
 Update PhoneBox on an Android speaker over ADB while keeping app data.
 
 Options:
-  --serial <serial>     ADB serial to target (default: the only attached device)
+  --serial <serial>     ADB serial to target (default: 10.0.0.199:13579)
   --apk <path>          Install a local APK offline (no GitHub requests)
   --gh-proxy <url|no>   Prefix added to GitHub URLs
                         (default: https://gh-proxy.org/; "no" disables it)
   -h, --help            Show this help
 
 Default flow:
-  1. Resolve the latest GitHub Release and download its APK plus checksum file.
-  2. Verify the APK SHA-256 against SHA256SUMS.
-  3. Run "adb install -r", restart PhoneBox, then read back version and process.
+  1. Run "adb kill-server" and "adb start-server", then connect to
+     10.0.0.199:13579.
+  2. Resolve the latest GitHub Release and download its APK plus checksum file.
+  3. Verify the APK SHA-256 against SHA256SUMS.
+  4. Run "adb install -r", restart PhoneBox, then read back version and process.
   The script never runs "adb uninstall" and never clears app data.
 EOF
 }
@@ -132,40 +135,20 @@ sha256_of() {
 }
 
 resolve_serial() {
-  if [ -n "$SERIAL" ]; then
-    case "$SERIAL" in
-      *:*)
-        local connect_output
-        if ! connect_output="$(adb connect "$SERIAL" 2>&1)"; then
-          [ -n "$connect_output" ] && printf '%s\n' "$connect_output" >&2
-          die "adb connect failed for $SERIAL"
-        fi
-        ;;
-    esac
-  else
-    local devices_output entries count
-    adb start-server >/dev/null 2>&1 || true
-    if ! devices_output="$(adb devices 2>&1)"; then
-      printf '%s\n' "$devices_output" >&2
-      die "adb devices failed"
-    fi
-    entries="$(printf '%s\n' "$devices_output" | awk '
-      $1 == "List" && $2 == "of" { header = 1; next }
-      header && NF >= 2 && $1 !~ /^\*/ { print $1 "\t" $2 }
-    ')"
-    count="$(printf '%s\n' "$entries" | awk 'NF { n++ } END { print n + 0 }')"
-    if [ "$count" -eq 0 ]; then
-      die "no ADB devices found; connect a device or pass --serial"
-    fi
-    if [ "$count" -gt 1 ]; then
-      printf 'ADB devices:\n' >&2
-      printf '%s\n' "$entries" | awk -F '\t' '{ printf "  %s (%s)\n", $1, $2 }' >&2
-      die "multiple ADB devices found; choose one with --serial"
-    fi
-    SERIAL="$(printf '%s\n' "$entries" | awk -F '\t' 'NF { print $1; exit }')"
-  fi
+  local connect_output state
+  adb kill-server >/dev/null 2>&1 || die "adb kill-server failed"
+  adb start-server >/dev/null 2>&1 || die "adb start-server failed"
 
-  local state
+  case "$SERIAL" in
+    *:*)
+      if ! connect_output="$(adb connect "$SERIAL" 2>&1)"; then
+        [ -n "$connect_output" ] && printf '%s\n' "$connect_output" >&2
+        die "adb connect failed for $SERIAL"
+      fi
+      [ -z "$connect_output" ] || printf '%s\n' "$connect_output"
+      ;;
+  esac
+
   state="$(adb -s "$SERIAL" get-state 2>/dev/null | tr -d '\r' || true)"
   if [ "$state" != "device" ]; then
     die "device $SERIAL is not ready (state: ${state:-unknown})"
