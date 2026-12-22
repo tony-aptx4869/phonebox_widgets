@@ -8,6 +8,7 @@ Custom HTML widgets for PhoneBox. Each widget is a single self-contained HTML fr
 | --- | --- |
 | `wbstats-widget.html` | WorkBuddy status: working / available / question / offline |
 | `gas-widget.html` | Gasoline prices and the next predicted price change |
+| `xbox-widget.html` | Xbox profile, now playing, gamertag KPIs and recently played |
 
 ## Install
 
@@ -15,7 +16,7 @@ Custom HTML widgets for PhoneBox. Each widget is a single self-contained HTML fr
 2. Paste the full contents of the desired HTML file into the widget.
 3. Feed the widget data through PhoneBox push data.
 
-Both widgets re-render on `phonebox.on('push', ...)` and also render once from `phonebox.data.push` at startup.
+All widgets re-render on `phonebox.on('push', ...)` and also render once from `phonebox.data.push` at startup.
 
 ## AI agent prompt
 
@@ -89,6 +90,32 @@ Data path: `phonebox.data.push.gas.data`
 - `next_change_date` is shown as `NEXT MM-DD`.
 - Price rows scale with the widget size: 1 / 2 / 3 / 4 rows on tall widgets, 2-column layout on wide widgets.
 - All external values are written via `textContent`, not parsed as HTML.
+
+## Xbox widget
+
+Data path: `phonebox.data.push.xbox.data`
+
+```json
+{
+  "account": { "profileUsers": [] },
+  "presence": { "state": "Online", "devices": [] },
+  "summary": { "people": [] },
+  "titles": { "titles": [], "achievementSummary": {} }
+}
+```
+
+Each member is the unwrapped `content` of the Xbox API response; wrapped `{ "content": ... }` values are also accepted.
+
+- **Profile**: avatar (official Xbox green `#107C10` ring + glow scaled to avatar size), gamertag, real name, Online / Offline status, account tier and platform badge.
+- **Platform badge**: derived from online `presence.devices[]`. A device with a named `Full` + `Active` title owns Now Playing; multiple candidates resolve by device-type priority (`Scarlett` > `XboxOne` > `Windows*` > mobile > `Web`, unknown types rank 0, array order breaks ties). A `Background` title named `Home` shows the `Home` placeholder. Full rules: `../docs/xbox-device-priority.md`.
+- **Now Playing**: cover, platform, game name, rich presence. With achievement data: `🅖 current/total` (no thousands separator), Crown trophy + unlocked count, mythic icon (only when earned), right-aligned percentage, and progress bar (`progressPercentage`, falling back to gamerscore ratio).
+- **KPIs**: Gamerscore, Achievements, Mythics (`settings.Gamerscore`, `titles.achievementSummary.totalAchievementsUnlocked` / `mythicsUnlocked`).
+- **Recently Played**: up to 5 titles, excluding the game currently playing, ordered by `titleHistory.lastTimePlayed` when present; cover, name, completion percentage.
+- **Mythic achievements** (`achievement.isMythic === true`): Now Playing switches to the blue theme (`#5897DC` title and progress bar, blue card border/background, blue-bordered cover); Recently Played shows the mythic icon 15px after the name, with blue name, percentage, cover border and glow. Non-mythic entries keep the default theme and hide the mythic icon.
+- **Online accent** `#58c04a` (presence dot): applied to the `Online` label and the platform icon/text in both the profile and Now Playing.
+- **Sizes**: 12×6 (≥900px), 6×6 (≤899px and ≥600px tall), 6×3 (≤899px and ≤599px tall), 3×3 (≤499px), 3×2 (≤499px and ≤299px tall). Achievement-row gaps scale 50 / 25 / 12px; avatar glow scales with avatar diameter.
+- Push updates are throttled to at most one render per minute; the newest payload wins.
+- All external values are written via `textContent`; image URLs are upgraded to `https`.
 
 ## Notes
 
