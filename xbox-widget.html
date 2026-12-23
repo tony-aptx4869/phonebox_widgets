@@ -1228,6 +1228,7 @@
               titleId: asText(t.id),
               name: playingName,
               richPresence: trimText(t.activity && t.activity.richPresence),
+              displayImage: asText(t.displayImage) || asText(presence && presence.displayImage),
               platform: devPf
             };
             realGameRank = rank;
@@ -1370,7 +1371,7 @@
       els.gameSub.style.display = playing.richPresence ? '' : 'none';
 
       var rec = playing.title || {};
-      var cover = playing.home ? '' : asText(rec.displayImage);
+      var cover = playing.home ? '' : (asText(playing.displayImage) || asText(rec.displayImage));
       var initial = (playing.name || '?').trim().charAt(0).toUpperCase() || '?';
       setImage(els.cover, els.coverFallback, cover, playing.home ? 'home' : 'letter', initial);
 
