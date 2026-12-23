@@ -243,6 +243,11 @@
 
   .xw-cover.is-off { display: none; }
 
+  .xw-playing.is-home-game .xw-cover {
+    transform: scale(2);
+    transform-origin: 50% 50%;
+  }
+
   .xw-cover-fallback {
     position: absolute;
     top: 0;
@@ -1362,6 +1367,7 @@
   function renderPlaying(model) {
     var playing = model.playing;
     var isPlaying = !!playing;
+    els.playing.classList.toggle('is-home-game', !!(isPlaying && playing.home));
 
     els.playing.classList.toggle('is-idle', !isPlaying);
     els.playingLabel.textContent = isPlaying ? 'Now Playing' : 'Current Status';
