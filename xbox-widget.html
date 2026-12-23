@@ -1060,7 +1060,7 @@
 (function () {
   'use strict';
 
-  /* push.xbox = { data: { account, presence, summary, titles } }
+  /* push.xbox = { data: { account, presence, titles } }
      Each member is the unwrapped `content` object of the Xbox API response. */
   var XBOX_ICONS = {
     series: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 2048" fill="currentColor" aria-hidden="true"><path transform="translate(0 2048) scale(1 -1)" d="M743 1479Q698 1426 641 1350.5Q584 1275 524.5 1186.5Q465 1098 408 1002.5Q351 907 306 813.5Q261 720 233.5 633.5Q206 547 206 478Q206 440 216 407L215 402Q211 402 209 404Q158 468 119 542.5Q80 617 53.5 696.5Q27 776 13.5 859Q0 942 0 1024Q0 1124 20 1224.5Q40 1325 79 1419.5Q118 1514 175 1599Q232 1684 305 1753Q309 1757 320.5 1758.5Q332 1760 335 1760Q366 1760 402.5 1745Q439 1730 478 1706Q517 1682 556 1652Q595 1622 630 1591.5Q665 1561 694 1533Q723 1505 743 1486L744 1482ZM305 1753H306ZM1742 1753H1743ZM1712 1760Q1717 1760 1727.5 1758.5Q1738 1757 1743 1753Q1816 1684 1873 1599Q1930 1514 1969 1419.5Q2008 1325 2028 1224.5Q2048 1124 2048 1024Q2048 942 2034.5 859Q2021 776 1994.5 696.5Q1968 617 1929 542.5Q1890 468 1839 404Q1837 402 1833 402L1832 407Q1842 440 1842 478Q1842 547 1814.5 633.5Q1787 720 1742.5 813.5Q1698 907 1640.5 1003Q1583 1099 1523.5 1187.5Q1464 1276 1406.5 1351.5Q1349 1427 1305 1480L1304 1483Q1305 1484 1305 1484.5Q1305 1485 1306 1486Q1325 1505 1354.5 1533Q1384 1561 1419 1591.5Q1454 1622 1492.5 1652Q1531 1682 1569.5 1706Q1608 1730 1644.5 1745Q1681 1760 1712 1760ZM487 1892L489 1897Q614 1972 746 2010Q878 2048 1024 2048Q1170 2048 1301 2010.5Q1432 1973 1557 1898L1559 1893L1554 1892Q1523 1899 1486 1899Q1430 1899 1369.5 1885.5Q1309 1872 1249 1850Q1189 1828 1132 1800.5Q1075 1773 1026 1746L1024 1745L1022 1746Q974 1773 917 1800Q860 1827 800 1849Q740 1871 679.5 1885Q619 1899 564 1899Q546 1899 528 1897.5Q510 1896 492 1891ZM350 253V254ZM1027 1225Q1064 1197 1113.5 1154.5Q1163 1112 1219 1059Q1275 1006 1334.5 945Q1394 884 1450.5 819Q1507 754 1557.5 688Q1608 622 1646 559.5Q1684 497 1706 439.5Q1728 382 1728 334Q1728 311 1721 290.5Q1714 270 1698 253Q1677 232 1650 212Q1623 192 1598 175Q1470 89 1324 44.5Q1178 0 1024 0Q870 0 724 44.5Q578 89 450 175Q425 192 398 212Q371 232 350 253Q334 270 327 290.5Q320 311 320 334Q320 382 342 439.5Q364 497 402 559.5Q440 622 490.5 688Q541 754 597.5 819Q654 884 713.5 945Q773 1006 829 1059Q885 1112 934.5 1154.5Q984 1197 1021 1225L1024 1227Z"/></svg>',
@@ -1161,39 +1161,47 @@
     return null;
   }
 
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+  /* presence.lastSeen.timestamp 为 UTC，按固定 UTC+8 显示 MM-DD HH:mm（无秒）。 */
+  function lastSeenText(ls) {
+    if (!ls || typeof ls !== 'object') { return ''; }
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/.exec(asText(ls.timestamp));
+    if (!m) { return ''; }
+    var t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) + 8 * 3600 * 1000;
+    var d = new Date(t);
+    if (!isFinite(d.getTime())) { return ''; }
+    var text = 'Last seen @ ' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()) + ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
+    var title = asText(ls.titleName).trim();
+    if (title) { text += ': ' + title; }
+    return text;
+  }
+
   function buildModel(data) {
     var account = unwrap(data && data.account);
     var presence = unwrap(data && data.presence);
-    var summary = unwrap(data && data.summary);
     var titles = unwrap(data && data.titles);
 
     var settings = settingsMap(account);
-    var people = summary && Array.isArray(summary.people) ? summary.people : [];
-    var person = people[0] && typeof people[0] === 'object' ? people[0] : {};
     var titleList = titles && Array.isArray(titles.titles) ? titles.titles : [];
     var achSummary = titles && titles.achievementSummary && typeof titles.achievementSummary === 'object' ? titles.achievementSummary : {};
 
     var model = {
-      gamertag: asText(settings.Gamertag) || asText(settings.ModernGamertag) || asText(person.gamertag) || asText(person.displayName),
-      realName: asText(settings.RealName) || asText(settings.RealNameOverride) || asText(person.realName),
-      avatar: asText(settings.GameDisplayPicRaw) || asText(person.displayPicRaw),
+      gamertag: asText(settings.Gamertag) || asText(settings.ModernGamertag),
+      realName: asText(settings.RealName) || asText(settings.RealNameOverride),
+      avatar: asText(settings.GameDisplayPicRaw),
       tier: asText(settings.AccountTier),
-      gamerscore: settings.Gamerscore !== undefined && settings.Gamerscore !== '' ? settings.Gamerscore : person.gamerScore,
+      gamerscore: settings.Gamerscore !== undefined && settings.Gamerscore !== '' ? settings.Gamerscore : undefined,
       achievements: achSummary.totalAchievementsUnlocked,
       mythics: achSummary.mythicsUnlocked,
       online: false,
       platform: null,
       playing: null,
-      presenceText: trimText(person.presenceText),
+      lastSeen: lastSeenText(presence && presence.lastSeen),
       recent: []
     };
 
-    var presenceState = presence ? asText(presence.state) : '';
-    if (presenceState) {
-      model.online = presenceState.toLowerCase() === 'online';
-    } else {
-      model.online = asText(person.presenceState).toLowerCase() === 'online';
-    }
+    model.online = presence ? asText(presence.state).toLowerCase() === 'online' : false;
 
     var devices = model.online && presence && Array.isArray(presence.devices) ? presence.devices : [];
     var metaPlatform = null;
@@ -1236,7 +1244,10 @@
       model.playing = { name: 'Home', richPresence: '', platform: homePlatform, home: true };
     }
 
-    model.platform = model.playing && model.playing.platform ? model.playing.platform : (metaPlatform ? metaPlatform.pf : FALLBACK_PLATFORM);
+    var seenPf = platformOf(presence && presence.lastSeen && presence.lastSeen.deviceType);
+    model.platform = model.playing && model.playing.platform
+      ? model.playing.platform
+      : (metaPlatform ? metaPlatform.pf : (model.online ? FALLBACK_PLATFORM : (seenPf || FALLBACK_PLATFORM)));
 
     if (model.playing && !model.playing.home) {
       for (var k = 0; k < titleList.length; k++) {
@@ -1390,7 +1401,7 @@
       }
     } else {
       var idleTitle = model.online ? 'Online' : 'Offline';
-      var idleSub = model.online ? 'No game playing' : (model.presenceText || 'Not recently online');
+      var idleSub = model.online ? 'No game playing' : (model.lastSeen || 'Not recently online');
       els.gameName.textContent = idleTitle;
       els.gameSub.textContent = idleSub;
       els.gameSub.style.display = '';
@@ -1471,7 +1482,7 @@
     if (model.online) {
       els.compact.textContent = model.playing ? ('Playing · ' + model.playing.name) : 'Online · No game playing';
     } else {
-      els.compact.textContent = model.presenceText || 'Offline';
+      els.compact.textContent = 'Offline';
     }
 
     renderPlaying(model);

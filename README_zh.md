@@ -99,7 +99,6 @@ PhoneBox 自定义 HTML Widget。每个 Widget 都是单个自包含 HTML 片段
 {
   "account": { "profileUsers": [] },
   "presence": { "state": "Online", "devices": [] },
-  "summary": { "people": [] },
   "titles": { "titles": [], "achievementSummary": {} }
 }
 ```

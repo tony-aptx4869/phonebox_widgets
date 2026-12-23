@@ -99,7 +99,6 @@ Data path: `phonebox.data.push.xbox.data`
 {
   "account": { "profileUsers": [] },
   "presence": { "state": "Online", "devices": [] },
-  "summary": { "people": [] },
   "titles": { "titles": [], "achievementSummary": {} }
 }
 ```
