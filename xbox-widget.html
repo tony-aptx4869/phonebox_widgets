@@ -1209,6 +1209,7 @@
     var realGame = null;
     var realGameRank = -1;
     var homePlatform = null;
+    var homeImage = '';
     for (var i = 0; i < devices.length; i++) {
       var d = devices[i] || {};
       var dtitles = Array.isArray(d.titles) ? d.titles : [];
@@ -1237,13 +1238,14 @@
         }
         if (!homePlatform && isHomeTitle(t)) {
           homePlatform = devPf;
+          homeImage = asText(t.displayImage) || asText(presence && presence.displayImage);
         }
       }
     }
     if (realGame) {
       model.playing = realGame;
     } else if (homePlatform) {
-      model.playing = { name: 'Home', richPresence: '', platform: homePlatform, home: true };
+      model.playing = { name: 'Home', richPresence: '', platform: homePlatform, home: true, displayImage: homeImage };
     }
 
     var seenPf = platformOf(presence && presence.lastSeen && presence.lastSeen.deviceType);
@@ -1371,7 +1373,7 @@
       els.gameSub.style.display = playing.richPresence ? '' : 'none';
 
       var rec = playing.title || {};
-      var cover = playing.home ? '' : (asText(playing.displayImage) || asText(rec.displayImage));
+      var cover = asText(playing.displayImage) || asText(rec.displayImage);
       var initial = (playing.name || '?').trim().charAt(0).toUpperCase() || '?';
       setImage(els.cover, els.coverFallback, cover, playing.home ? 'home' : 'letter', initial);
 
