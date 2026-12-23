@@ -793,10 +793,11 @@
     .xw-avatar-fallback { font-size: 40px; }
     .xw-gamertag { font-size: 20px; }
     .xw-status { font-size: 15.6px; padding: 2px 9px; gap: 4px; }
-    .xw.is-online .xw-meta { display: flex; align-items: flex-start; gap: 2px; font-size: 14.3px; }
+    .xw-meta { display: flex; align-items: flex-start; gap: 2px; font-size: 14.3px; }
     .xw-meta-platform { gap: 3px; }
     .xw-meta-platform svg { width: 13px; height: 13px; }
     .xw-meta-platform-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .xw.is-online .xw-compact { color: var(--xw-green); }
 
     .xw-compact {
       position: static;
@@ -1482,7 +1483,7 @@
     if (model.online) {
       els.compact.textContent = model.playing ? ('Playing · ' + model.playing.name) : 'Online · No game playing';
     } else {
-      els.compact.textContent = 'Offline';
+      els.compact.textContent = model.lastSeen || 'Not recently online';
     }
 
     renderPlaying(model);
