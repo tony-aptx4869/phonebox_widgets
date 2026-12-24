@@ -113,7 +113,7 @@ Each member is the unwrapped `content` of the Xbox API response; wrapped `{ "con
 - **Mythic achievements** (`achievement.isMythic === true`): Now Playing switches to the blue theme (`#5897DC` title and progress bar, blue card border/background, blue-bordered cover); Recently Played shows the mythic icon 15px after the name, with blue name, percentage, cover border and glow. Non-mythic entries keep the default theme and hide the mythic icon.
 - **Online accent** `#58c04a` (presence dot): applied to the `Online` label and the platform icon/text in both the profile and Now Playing.
 - **Sizes**: 12×6 (≥900px), 6×6 (≤899px and ≥600px tall), 6×3 (≤899px and ≤599px tall), 3×3 (≤499px), 3×2 (≤499px and ≤299px tall). Achievement-row gaps scale 50 / 25 / 12px; avatar glow scales with avatar diameter.
-- Push updates are throttled to at most one render per minute; the newest payload wins.
+- Push updates are throttled to at most one render every 15 seconds; the newest payload wins.
 - All external values are written via `textContent`; image URLs are upgraded to `https`.
 
 ## Notes

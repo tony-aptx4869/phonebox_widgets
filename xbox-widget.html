@@ -243,7 +243,7 @@
 
   .xw-cover.is-off { display: none; }
 
-  .xw-playing.is-home-game .xw-cover {
+  .xw-playing.is-cover-zoom .xw-cover {
     transform: scale(2);
     transform-origin: 50% 50%;
   }
@@ -1120,6 +1120,10 @@
 
   var FALLBACK_PLATFORM = { key: 'series', label: 'XBOX' };
 
+  /* Cover art is zoomed 2x and clipped by the cover frame for these title IDs. */
+  /* 750323071 = Home, 1864271209 = Microsoft Store */
+  var ZOOM_COVER_TITLE_IDS = { '750323071': true, '1864271209': true };
+
   /* Device-type priority for the profile platform badge (higher wins). */
   var PLATFORM_RANK = { series: 5, one: 4, windows: 3, mobile: 2, web: 1 };
 
@@ -1215,6 +1219,7 @@
     var realGameRank = -1;
     var homePlatform = null;
     var homeImage = '';
+    var homeId = '';
     for (var i = 0; i < devices.length; i++) {
       var d = devices[i] || {};
       var dtitles = Array.isArray(d.titles) ? d.titles : [];
@@ -1244,13 +1249,14 @@
         if (!homePlatform && isHomeTitle(t)) {
           homePlatform = devPf;
           homeImage = asText(t.displayImage) || asText(presence && presence.displayImage);
+          homeId = asText(t.id);
         }
       }
     }
     if (realGame) {
       model.playing = realGame;
     } else if (homePlatform) {
-      model.playing = { name: 'Home', richPresence: '', platform: homePlatform, home: true, displayImage: homeImage };
+      model.playing = { titleId: homeId, name: 'Home', richPresence: '', platform: homePlatform, home: true, displayImage: homeImage };
     }
 
     var seenPf = platformOf(presence && presence.lastSeen && presence.lastSeen.deviceType);
@@ -1367,7 +1373,7 @@
   function renderPlaying(model) {
     var playing = model.playing;
     var isPlaying = !!playing;
-    els.playing.classList.toggle('is-home-game', !!(isPlaying && playing.home));
+    els.playing.classList.toggle('is-cover-zoom', !!(isPlaying && ZOOM_COVER_TITLE_IDS[asText(playing.titleId)]));
 
     els.playing.classList.toggle('is-idle', !isPlaying);
     els.playingLabel.textContent = isPlaying ? 'Now Playing' : 'Current Status';
@@ -1514,8 +1520,8 @@
     renderRecent(model);
   }
 
-  /* Updates are applied at most once a minute; the newest payload wins. */
-  var REFRESH_MS = 60 * 1000;
+  /* Updates are applied at most once every 15 seconds; the newest payload wins. */
+  var REFRESH_MS = 15 * 1000;
   var lastRenderAt = 0;
   var lastKey = '';
   var pendingPush = null;
