@@ -123,7 +123,7 @@ Each member is the unwrapped `content` of the Xbox API response; wrapped `{ "con
 - **Online accent** `#58c04a`: used for the `Online` label and dot, platform icon/text in the profile and Now Playing, the Now Playing top row and progress bar, and the 3×2 compact status line when online (overridden by the mythic theme where noted).
 - **3×2 compact layout** (≤499px wide and ≤299px tall): hides the cover; the compact line shows `Playing · <game>` or `Online · No game playing` when online, and `Last seen @ ...` or `Not recently online` when offline.
 - **Sizes**: 12×6 (≥900px), 6×6 (≤899px and ≥600px tall), 6×3 (≤899px and ≤599px tall), 3×3 (≤499px), 3×2 (≤499px and ≤299px tall). Achievement-row gaps scale 50 / 25 / 12px; avatar glow scales with avatar diameter.
-- **Refresh**: identical `xbox.data` payloads are skipped; updates render at most once every 15 seconds and the newest payload wins; payloads without `xbox` data apply immediately and reset the throttle window. The first render comes from `phonebox.data.push`; the widget never fetches data itself.
+- **Refresh**: identical `xbox.data` payloads are skipped; updates render at most once every 15 seconds and the newest payload wins; payloads without `xbox` data apply immediately and reset the throttle window. The first render comes from `phonebox.data.push`; the widget never fetches data itself. Images already loaded for the same URL are not reassigned; an image still unfinished after 6 seconds is retried once with a `_xw` cache-busting query.
 - All external values are written via `textContent`; image URLs are upgraded to `https://`.
 
 ## Notes

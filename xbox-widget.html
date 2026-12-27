@@ -1332,22 +1332,42 @@
     return asText(url).replace(/^http:\/\//i, 'https://');
   }
 
+  /* A stalled image request never fires load or error; retry once with a fresh URL. */
+  var IMAGE_STALL_MS = 6000;
+
   function setImage(img, fallback, url, fallbackMode, fallbackText) {
     var src = httpsUrl(url);
     img.classList.remove('is-off');
     fallback.classList.remove('is-on');
     fallback.classList.remove('is-home');
     if (!src) {
+      clearTimeout(img._xwStall);
+      img.removeAttribute('data-xw-src');
+      img._xwFailed = false;
       img.classList.add('is-off');
       showFallback(fallback, fallbackMode, fallbackText);
       return;
     }
+    if (img.getAttribute('data-xw-src') === src && !img._xwFailed) { return; }
+    img.setAttribute('data-xw-src', src);
+    img._xwFailed = false;
+    clearTimeout(img._xwStall);
     img.onerror = function () {
+      clearTimeout(img._xwStall);
+      img._xwFailed = true;
       img.onerror = null;
       img.classList.add('is-off');
       showFallback(fallback, fallbackMode, fallbackText);
     };
+    img.onload = function () {
+      clearTimeout(img._xwStall);
+      img.onload = null;
+    };
     img.src = src;
+    img._xwStall = setTimeout(function () {
+      if (img.complete && img.naturalWidth > 0) { return; }
+      img.src = src + (src.indexOf('?') >= 0 ? '&' : '?') + '_xw=' + Date.now();
+    }, IMAGE_STALL_MS);
   }
 
   function showFallback(fallback, mode, text) {
